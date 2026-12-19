@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://sokin-fokus.netlify.app/sitemap.xml
