@@ -12,6 +12,7 @@ import 'package:focus_app/models/task.dart';
 import 'package:focus_app/screens/ai_assistant_screen.dart';
 import 'package:focus_app/screens/focus_timer_screen.dart';
 import 'package:focus_app/screens/wordrecall_screen.dart';
+import 'package:focus_app/services/admin_auth.dart';
 import 'package:focus_app/services/app_blocker_service.dart';
 import 'package:focus_app/services/audio_picker_service.dart';
 import 'package:focus_app/services/cloud_sync_service.dart';
@@ -384,8 +385,26 @@ void main() {
   });
 
   group('SokinFokusApp Public Read-Only & Admin tests', () {
+    test('AdminAuthConfig produces deterministic 64-hex digests and rejects empties', () {
+      final d1 = AdminAuthConfig.digestFor('sample-pass-1');
+      final d2 = AdminAuthConfig.digestFor('sample-pass-1');
+      final d3 = AdminAuthConfig.digestFor('sample-pass-2');
+      expect(d1.length, 64);
+      expect(d1, d2);
+      expect(d1, isNot(d3));
+      expect(AdminAuthConfig.verify(''), isFalse);
+      expect(
+        AdminAuthConfig.verify('sample-pass-1', overrideVerifier: (p) => p == 'sample-pass-1'),
+        isTrue,
+      );
+      expect(
+        AdminAuthConfig.verify('wrong', overrideVerifier: (p) => p == 'sample-pass-1'),
+        isFalse,
+      );
+    });
+
     testWidgets(
-      'public visitors open in read-only mode and Admin can unlock editing + edit announcement',
+      'public visitors see no admin controls and Admin requires secret gesture + password',
       (tester) async {
         final storage = StorageService.memory();
         final blocker = _SpyAppBlockerService();
@@ -395,27 +414,51 @@ void main() {
             storageService: storage,
             blockerService: blocker,
             nowProvider: () => DateTime(2026, 12, 10, 14, 0),
+            adminPasswordVerifier: (p) => p == 'TestSecret#99',
           ),
         );
         await tester.pumpAndSettle();
 
-        // Public mode: read-only badge visible, add/delete/blocker controls hidden.
-        expect(find.text('Faqat ko\'rish'), findsOneWidget);
+        // Public mode: no Admin badge/button or Faqat ko'rish hint, and edit controls hidden.
+        expect(find.text('Faqat ko\'rish'), findsNothing);
+        expect(find.text('Admin'), findsNothing);
+        expect(find.byKey(const Key('open_admin_btn')), findsNothing);
         expect(find.text('Yangi vazifa'), findsNothing);
         expect(find.byKey(const Key('open_blocker_sheet')), findsNothing);
         expect(find.byKey(const Key('task_delete_1')), findsNothing);
 
-        // Unlock Admin via Admin button.
-        await tester.tap(find.byKey(const Key('open_admin_btn')));
+        // Open Admin login via secret long-press on app title.
+        await tester.longPress(find.byKey(const Key('secret_admin_trigger')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('enable_local_admin_btn')));
+        expect(
+          find.byKey(const Key('local_admin_password_input')),
+          findsOneWidget,
+        );
+
+        // Wrong password stays locked.
+        await tester.enterText(
+          find.byKey(const Key('local_admin_password_input')),
+          'wrong-pass',
+        );
+        await tester.tap(find.byKey(const Key('local_admin_login_btn')));
+        await tester.pumpAndSettle();
+        expect(find.text('Parol noto\'g\'ri!'), findsOneWidget);
+        expect(find.byKey(const Key('open_admin_btn')), findsNothing);
+
+        // Correct password unlocks Admin mode.
+        await tester.enterText(
+          find.byKey(const Key('local_admin_password_input')),
+          'TestSecret#99',
+        );
+        await tester.tap(find.byKey(const Key('local_admin_login_btn')));
         await tester.pumpAndSettle();
 
         expect(find.text('Admin'), findsOneWidget);
+        expect(find.byKey(const Key('open_admin_btn')), findsOneWidget);
         expect(find.text('Yangi vazifa'), findsOneWidget);
         expect(find.byKey(const Key('open_blocker_sheet')), findsOneWidget);
 
-        // Open Admin panel, update public announcement, and log out.
+        // Open Admin panel, update public announcement, and save.
         await tester.tap(find.byKey(const Key('open_admin_btn')));
         await tester.pumpAndSettle();
         await tester.enterText(
@@ -427,14 +470,28 @@ void main() {
 
         expect(find.text('Ertaga 08:30 da umumiy fokus!'), findsOneWidget);
 
-        // Log out back to Read-Only mode.
+        // Log out back to public mode: admin controls disappear again.
         await tester.tap(find.byKey(const Key('open_admin_btn')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('logout_admin_btn')));
         await tester.pumpAndSettle();
 
-        expect(find.text('Faqat ko\'rish'), findsOneWidget);
+        expect(find.text('Faqat ko\'rish'), findsNothing);
+        expect(find.text('Admin'), findsNothing);
+        expect(find.byKey(const Key('open_admin_btn')), findsNothing);
         expect(find.text('Yangi vazifa'), findsNothing);
+
+        // Verify 5-tap secret shortcut on app title also opens Admin login.
+        final titleTrigger = find.byKey(const Key('secret_admin_trigger'));
+        for (var i = 0; i < 5; i++) {
+          await tester.tap(titleTrigger);
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('local_admin_password_input')),
+          findsOneWidget,
+        );
       },
     );
 

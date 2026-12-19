@@ -8,6 +8,7 @@ import '../models/pro_license.dart';
 import '../models/schedule_block_rule.dart';
 import '../models/study_resource.dart';
 import '../models/task.dart';
+import '../services/admin_auth.dart';
 import '../services/app_blocker_service.dart';
 import '../services/cloud_sync_service.dart';
 import '../services/storage_service.dart';
@@ -28,6 +29,7 @@ class TaskListScreen extends StatefulWidget {
   final CloudSyncService? cloudService;
   final DateTime Function()? nowProvider;
   final bool initialAdminMode;
+  final bool Function(String password)? adminPasswordVerifier;
 
   const TaskListScreen({
     super.key,
@@ -38,6 +40,7 @@ class TaskListScreen extends StatefulWidget {
     this.cloudService,
     this.nowProvider,
     this.initialAdminMode = false,
+    this.adminPasswordVerifier,
   });
 
   @override
@@ -128,6 +131,8 @@ class _TaskListScreenState extends State<TaskListScreen> {
 
   Timer? _quickBlockTicker;
   Timer? _scheduleTicker;
+  int _secretTapCount = 0;
+  DateTime? _lastSecretTapAt;
 
   bool get _isAdmin =>
       (_adminAccessToken != null && _adminAccessToken!.isNotEmpty) ||
@@ -707,6 +712,21 @@ class _TaskListScreenState extends State<TaskListScreen> {
     }
   }
 
+  void _handleSecretTitleTap() {
+    final now = DateTime.now();
+    if (_lastSecretTapAt == null ||
+        now.difference(_lastSecretTapAt!) > const Duration(seconds: 2)) {
+      _secretTapCount = 0;
+    }
+    _lastSecretTapAt = now;
+    _secretTapCount += 1;
+    if (_secretTapCount >= 5) {
+      _secretTapCount = 0;
+      _lastSecretTapAt = null;
+      unawaited(_showAdminSheet());
+    }
+  }
+
   Future<void> _showAdminSheet() async {
     final result = await showModalBottomSheet<_AdminSheetResult>(
       context: context,
@@ -720,6 +740,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
         initialAnnouncement: _announcement,
         initialWordRecallUrl: _wordRecallUrl,
         initialResources: _studyResources,
+        adminPasswordVerifier: widget.adminPasswordVerifier,
       ),
     );
 
@@ -1004,27 +1025,25 @@ class _TaskListScreenState extends State<TaskListScreen> {
                       letterSpacing: 0.4,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: _isAdmin
-                          ? scheme.primaryContainer
-                          : scheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      _isAdmin ? 'Admin' : 'Faqat ko\'rish',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: _isAdmin
-                            ? scheme.onPrimaryContainer
-                            : scheme.onSurfaceVariant,
+                  if (_isAdmin) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        'Admin',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onPrimaryContainer,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                   const SizedBox(width: 6),
                   InkWell(
                     key: const Key('header_pro_badge'),
@@ -1064,11 +1083,17 @@ class _TaskListScreenState extends State<TaskListScreen> {
                 ],
               ),
               const SizedBox(height: 2),
-              Text(
-                'Sokin Fokus',
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
+              GestureDetector(
+                key: const Key('secret_admin_trigger'),
+                behavior: HitTestBehavior.opaque,
+                onLongPress: _showAdminSheet,
+                onTap: _handleSecretTitleTap,
+                child: Text(
+                  'Sokin Fokus',
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                  ),
                 ),
               ),
             ],
@@ -1090,17 +1115,15 @@ class _TaskListScreenState extends State<TaskListScreen> {
           ),
           const SizedBox(width: 6),
         ],
-        IconButton.filledTonal(
-          key: const Key('open_admin_btn'),
-          onPressed: _showAdminSheet,
-          tooltip: _isAdmin ? 'Admin boshqaruvi' : 'Admin kirish',
-          icon: Icon(
-            _isAdmin
-                ? Icons.verified_user_rounded
-                : Icons.admin_panel_settings_outlined,
+        if (_isAdmin) ...[
+          IconButton.filledTonal(
+            key: const Key('open_admin_btn'),
+            onPressed: _showAdminSheet,
+            tooltip: 'Admin boshqaruvi',
+            icon: const Icon(Icons.verified_user_rounded),
           ),
-        ),
-        const SizedBox(width: 6),
+          const SizedBox(width: 6),
+        ],
         if (widget.onToggleTheme != null)
           IconButton.filledTonal(
             onPressed: widget.onToggleTheme,
@@ -2097,6 +2120,7 @@ class _AdminControlSheet extends StatefulWidget {
   final String initialAnnouncement;
   final String initialWordRecallUrl;
   final List<StudyResource> initialResources;
+  final bool Function(String password)? adminPasswordVerifier;
 
   const _AdminControlSheet({
     required this.cloud,
@@ -2105,6 +2129,7 @@ class _AdminControlSheet extends StatefulWidget {
     required this.initialAnnouncement,
     required this.initialWordRecallUrl,
     required this.initialResources,
+    this.adminPasswordVerifier,
   });
 
   @override
@@ -2120,6 +2145,7 @@ class _AdminControlSheetState extends State<_AdminControlSheet> {
   late final TextEditingController _wordRecallController;
   late List<StudyResource> _resources;
   bool _isLoading = false;
+  bool _obscureLocalPassword = true;
   String? _error;
 
   @override
@@ -2180,6 +2206,20 @@ class _AdminControlSheetState extends State<_AdminControlSheet> {
         _error = e.message;
       });
     }
+  }
+
+  void _unlockLocalAdmin() {
+    final isValid = AdminAuthConfig.verify(
+      _passwordController.text.trim(),
+      overrideVerifier: widget.adminPasswordVerifier,
+    );
+    if (!isValid) {
+      setState(() {
+        _error = 'Parol noto\'g\'ri!';
+      });
+      return;
+    }
+    Navigator.of(context).pop(const _AdminSheetResult(enabledLocalDemo: true));
   }
 
   @override
@@ -2367,17 +2407,14 @@ class _AdminControlSheetState extends State<_AdminControlSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Supabase bulutli baza hali ulanmagan',
+                    'Faqat sayt egasi (Admin) uchun',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Barcha foydalanuvchilar sizning yangilanishingizni ko\'rishi uchun:\n'
-                    '1. Supabase loyihada supabase_schema.sql ni ishga tushiring.\n'
-                    '2. SUPABASE_URL va SUPABASE_ANON_KEY bilan build qiling.\n'
-                    'Hozircha sinab ko\'rish uchun mahalliy Admin rejimini yoqishingiz mumkin:',
+                    'Boshqaruv panelini ochish va o\'zgartirishlar kiritish uchun admin parolini kiriting.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                       height: 1.4,
@@ -2387,15 +2424,48 @@ class _AdminControlSheetState extends State<_AdminControlSheet> {
               ),
             ),
             const SizedBox(height: 14),
+            TextField(
+              key: const Key('local_admin_password_input'),
+              controller: _passwordController,
+              obscureText: _obscureLocalPassword,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _unlockLocalAdmin(),
+              decoration: InputDecoration(
+                labelText: 'Admin paroli',
+                prefixIcon: const Icon(Icons.lock_outline_rounded),
+                suffixIcon: IconButton(
+                  tooltip: _obscureLocalPassword
+                      ? 'Parolni ko\'rsatish'
+                      : 'Parolni yashirish',
+                  onPressed: () {
+                    setState(() {
+                      _obscureLocalPassword = !_obscureLocalPassword;
+                    });
+                  },
+                  icon: Icon(
+                    _obscureLocalPassword
+                        ? Icons.visibility_rounded
+                        : Icons.visibility_off_rounded,
+                  ),
+                ),
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: TextStyle(color: scheme.error, fontSize: 12.5),
+              ),
+            ],
+            const SizedBox(height: 16),
             FilledButton.icon(
-              key: const Key('enable_local_admin_btn'),
-              onPressed: () => Navigator.of(context)
-                  .pop(const _AdminSheetResult(enabledLocalDemo: true)),
+              key: const Key('local_admin_login_btn'),
+              onPressed: _unlockLocalAdmin,
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
               icon: const Icon(Icons.verified_user_rounded),
-              label: const Text('Mahalliy Admin rejimini yoqish'),
+              label: const Text('Admin sifatida kirish'),
             ),
           ],
         ],

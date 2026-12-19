@@ -17,6 +17,7 @@ class SokinFokusApp extends StatefulWidget {
   final CloudSyncService? cloudService;
   final DateTime Function()? nowProvider;
   final bool initialAdminMode;
+  final bool Function(String password)? adminPasswordVerifier;
 
   const SokinFokusApp({
     super.key,
@@ -25,6 +26,7 @@ class SokinFokusApp extends StatefulWidget {
     this.cloudService,
     this.nowProvider,
     this.initialAdminMode = false,
+    this.adminPasswordVerifier,
   });
 
   @override
@@ -122,6 +124,7 @@ class _SokinFokusAppState extends State<SokinFokusApp> {
         cloudService: widget.cloudService,
         nowProvider: widget.nowProvider,
         initialAdminMode: widget.initialAdminMode,
+        adminPasswordVerifier: widget.adminPasswordVerifier,
       ),
     );
   }
