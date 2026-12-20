@@ -404,7 +404,7 @@ void main() {
     });
 
     testWidgets(
-      'public visitors see no admin controls and Admin requires secret gesture + password',
+      'regular users can configure blocker & tasks without admin while admin/Pro tools stay hidden and password-locked',
       (tester) async {
         final storage = StorageService.memory();
         final blocker = _SpyAppBlockerService();
@@ -419,13 +419,42 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Public mode: no Admin badge/button or Faqat ko'rish hint, and edit controls hidden.
+        // Public mode: Admin controls hidden, while personal tasks & blocker settings work!
         expect(find.text('Faqat ko\'rish'), findsNothing);
         expect(find.text('Admin'), findsNothing);
         expect(find.byKey(const Key('open_admin_btn')), findsNothing);
-        expect(find.text('Yangi vazifa'), findsNothing);
-        expect(find.byKey(const Key('open_blocker_sheet')), findsNothing);
-        expect(find.byKey(const Key('task_delete_1')), findsNothing);
+        expect(find.text('Yangi vazifa'), findsOneWidget);
+        expect(find.byKey(const Key('open_blocker_sheet')), findsOneWidget);
+        expect(find.byKey(const Key('task_delete_1')), findsOneWidget);
+
+        // Regular user can open Pro sheet to buy/activate, without seeing Admin Pro code generator.
+        await tester.tap(find.byKey(const Key('header_pro_badge')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('pro_code_input')), findsOneWidget);
+        expect(
+          find.byKey(const Key('admin_generate_pro_code_btn')),
+          findsNothing,
+        );
+        Navigator.of(
+          tester.element(find.byKey(const Key('pro_code_input'))),
+        ).pop();
+        await tester.pumpAndSettle();
+
+        // Regular user can open blocker sheet and customize apps without Admin.
+        await tester.tap(find.byKey(const Key('open_blocker_sheet')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Jadval bo\'yicha avtomatik bloklash'),
+          findsOneWidget,
+        );
+        await tester.ensureVisible(find.text('YouTube'));
+        await tester.tap(find.text('YouTube'));
+        await tester.pumpAndSettle();
+        final saveBlockerBtn = find.text('Himoya ro\'yxatini saqlash');
+        await tester.ensureVisible(saveBlockerBtn);
+        await tester.tap(saveBlockerBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('3 ilova'), findsOneWidget);
 
         // Open Admin login via secret long-press on app title.
         await tester.longPress(find.byKey(const Key('secret_admin_trigger')));
@@ -455,8 +484,20 @@ void main() {
 
         expect(find.text('Admin'), findsOneWidget);
         expect(find.byKey(const Key('open_admin_btn')), findsOneWidget);
-        expect(find.text('Yangi vazifa'), findsOneWidget);
-        expect(find.byKey(const Key('open_blocker_sheet')), findsOneWidget);
+
+        // Admin panel exposes Pro tools shortcut -> Pro code generator.
+        await tester.tap(find.byKey(const Key('open_admin_btn')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('admin_open_pro_tools_btn')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('admin_generate_pro_code_btn')),
+          findsOneWidget,
+        );
+        Navigator.of(
+          tester.element(find.byKey(const Key('admin_generate_pro_code_btn'))),
+        ).pop();
+        await tester.pumpAndSettle();
 
         // Open Admin panel, update public announcement, and save.
         await tester.tap(find.byKey(const Key('open_admin_btn')));
@@ -470,16 +511,20 @@ void main() {
 
         expect(find.text('Ertaga 08:30 da umumiy fokus!'), findsOneWidget);
 
-        // Log out back to public mode: admin controls disappear again.
+        // Log out back to public mode: admin controls disappear again, blocker remains usable.
         await tester.tap(find.byKey(const Key('open_admin_btn')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('logout_admin_btn')));
+        final logoutBtn = find.byKey(const Key('logout_admin_btn'));
+        await tester.ensureVisible(logoutBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(logoutBtn);
         await tester.pumpAndSettle();
 
         expect(find.text('Faqat ko\'rish'), findsNothing);
         expect(find.text('Admin'), findsNothing);
         expect(find.byKey(const Key('open_admin_btn')), findsNothing);
-        expect(find.text('Yangi vazifa'), findsNothing);
+        expect(find.byKey(const Key('open_blocker_sheet')), findsOneWidget);
+        expect(find.text('Yangi vazifa'), findsOneWidget);
 
         // Verify 5-tap secret shortcut on app title also opens Admin login.
         final titleTrigger = find.byKey(const Key('secret_admin_trigger'));
@@ -700,7 +745,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.drag(find.byType(CustomScrollView), const Offset(0, -180));
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('task_focus_2')));
         await tester.pumpAndSettle();

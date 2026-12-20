@@ -559,7 +559,6 @@ class _TaskListScreenState extends State<TaskListScreen> {
   }
 
   void _deleteTask(String id) {
-    if (!_isAdmin) return;
     final index = _tasks.indexWhere((t) => t.id == id);
     if (index == -1) return;
 
@@ -663,7 +662,6 @@ class _TaskListScreenState extends State<TaskListScreen> {
   }
 
   Future<void> _showAddTaskSheet() async {
-    if (!_isAdmin) return;
     final newTask = await showModalBottomSheet<Task>(
       context: context,
       isScrollControlled: true,
@@ -681,7 +679,6 @@ class _TaskListScreenState extends State<TaskListScreen> {
   }
 
   Future<void> _showBlockerSettingsSheet() async {
-    if (!_isAdmin) return;
     final result = await showModalBottomSheet<_BlockerSheetResult>(
       context: context,
       isScrollControlled: true,
@@ -745,6 +742,11 @@ class _TaskListScreenState extends State<TaskListScreen> {
     );
 
     if (!mounted || result == null) return;
+
+    if (result.openProTools) {
+      await _showProMembershipSheet();
+      return;
+    }
 
     if (result.loggedOut) {
       setState(() {
@@ -853,7 +855,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
             : '';
 
     return Scaffold(
-      floatingActionButton: _selectedTabIndex == 0 && _isAdmin
+      floatingActionButton: _selectedTabIndex == 0
           ? FloatingActionButton.extended(
               onPressed: _showAddTaskSheet,
               icon: const Icon(Icons.add_rounded),
@@ -992,7 +994,6 @@ class _TaskListScreenState extends State<TaskListScreen> {
                         task: task,
                         isFirst: index == 0,
                         isLast: index == filtered.length - 1,
-                        isAdmin: _isAdmin,
                         hasBlockedAppsSelected: _selectedBlockerCount > 0,
                         onToggle: () => _toggleTask(task.id),
                         onFocus: () => _openFocusTimer(task),
@@ -1099,22 +1100,20 @@ class _TaskListScreenState extends State<TaskListScreen> {
             ],
           ),
         ),
-        if (_isAdmin) ...[
-          FilledButton.tonalIcon(
-            key: const Key('open_blocker_sheet'),
-            onPressed: _showBlockerSettingsSheet,
-            style: FilledButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
+        FilledButton.tonalIcon(
+          key: const Key('open_blocker_sheet'),
+          onPressed: _showBlockerSettingsSheet,
+          style: FilledButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
             ),
-            icon: const Icon(Icons.shield_rounded, size: 17),
-            label: Text('$_selectedBlockerCount ilova'),
           ),
-          const SizedBox(width: 6),
-        ],
+          icon: const Icon(Icons.shield_rounded, size: 17),
+          label: Text('$_selectedBlockerCount ilova'),
+        ),
+        const SizedBox(width: 6),
         if (_isAdmin) ...[
           IconButton.filledTonal(
             key: const Key('open_admin_btn'),
@@ -1395,7 +1394,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
     }
 
     return InkWell(
-      onTap: _isAdmin ? _showBlockerSettingsSheet : null,
+      onTap: _showBlockerSettingsSheet,
       borderRadius: BorderRadius.circular(20),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1545,9 +1544,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
             const SizedBox(height: 6),
             Text(
               isAllEmpty
-                  ? (_isAdmin
-                      ? 'Yangi vazifa qo\'shing va fokus taymeri bilan unumdor boshlang.'
-                      : 'Admin tomonidan vazifalar qo\'shilishini kuting.')
+                  ? 'Yangi vazifa qo\'shing va fokus taymeri bilan unumdor boshlang.'
                   : 'Boshqa filtrni tanlab barcha vazifalarni ko\'rishingiz mumkin.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: scheme.onSurfaceVariant,
@@ -1590,7 +1587,6 @@ class _TaskCard extends StatelessWidget {
   final Task task;
   final bool isFirst;
   final bool isLast;
-  final bool isAdmin;
   final bool hasBlockedAppsSelected;
   final VoidCallback onToggle;
   final VoidCallback onFocus;
@@ -1601,7 +1597,6 @@ class _TaskCard extends StatelessWidget {
     required this.task,
     required this.isFirst,
     required this.isLast,
-    required this.isAdmin,
     required this.hasBlockedAppsSelected,
     required this.onToggle,
     required this.onFocus,
@@ -1780,25 +1775,23 @@ class _TaskCard extends StatelessWidget {
                       icon: const Icon(Icons.play_arrow_rounded, size: 18),
                       label: const Text('Fokus'),
                     ),
-                    if (isAdmin) ...[
-                      const SizedBox(width: 2),
-                      IconButton(
-                        key: Key('task_delete_${task.id}'),
-                        onPressed: onDelete,
-                        tooltip: 'O\'chirish',
-                        visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints(
-                          minWidth: 36,
-                          minHeight: 36,
-                        ),
-                        padding: EdgeInsets.zero,
-                        icon: Icon(
-                          Icons.delete_outline_rounded,
-                          color: scheme.onSurfaceVariant,
-                          size: 20,
-                        ),
+                    const SizedBox(width: 2),
+                    IconButton(
+                      key: Key('task_delete_${task.id}'),
+                      onPressed: onDelete,
+                      tooltip: 'O\'chirish',
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
                       ),
-                    ],
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        color: scheme.onSurfaceVariant,
+                        size: 20,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1807,8 +1800,6 @@ class _TaskCard extends StatelessWidget {
         ],
       ),
     );
-
-    if (!isAdmin) return cardContent;
 
     return Dismissible(
       key: ValueKey('dismiss_${task.id}'),
@@ -2099,6 +2090,7 @@ class _AdminSheetResult {
   final CloudAdminSession? session;
   final bool enabledLocalDemo;
   final bool loggedOut;
+  final bool openProTools;
   final String? updatedAnnouncement;
   final String? updatedWordRecallUrl;
   final List<StudyResource>? updatedResources;
@@ -2107,6 +2099,7 @@ class _AdminSheetResult {
     this.session,
     this.enabledLocalDemo = false,
     this.loggedOut = false,
+    this.openProTools = false,
     this.updatedAnnouncement,
     this.updatedWordRecallUrl,
     this.updatedResources,
@@ -2346,12 +2339,20 @@ class _AdminControlSheetState extends State<_AdminControlSheet> {
               label: const Text('Saqlash va chop etish'),
             ),
             const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              key: const Key('admin_open_pro_tools_btn'),
+              onPressed: () => Navigator.of(context)
+                  .pop(const _AdminSheetResult(openProTools: true)),
+              icon: const Icon(Icons.workspace_premium_rounded),
+              label: const Text('Pro boshqaruvi (kod yaratish)'),
+            ),
+            const SizedBox(height: 8),
             OutlinedButton.icon(
               key: const Key('logout_admin_btn'),
               onPressed: () => Navigator.of(context)
                   .pop(const _AdminSheetResult(loggedOut: true)),
               icon: const Icon(Icons.logout_rounded),
-              label: const Text('Admin rejimidan chiqish (Faqat ko\'rish)'),
+              label: const Text('Admin rejimidan chiqish'),
             ),
           ] else if (widget.cloud.isConfigured) ...[
             TextField(
