@@ -33,11 +33,18 @@ class FocusAccessibilityService : AccessibilityService() {
     private var shieldTitleView: TextView? = null
     private var shieldDescView: TextView? = null
     private var currentOverlayPackage: String? = null
+    private var lastDebugPackage: String? = null
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        Log.i(TAG, "FocusAccessibilityService connected and active")
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         val eventType = event.eventType
         if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED &&
             eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
         ) {
             return
@@ -45,6 +52,10 @@ class FocusAccessibilityService : AccessibilityService() {
 
         val pkg = event.packageName?.toString() ?: return
         if (pkg.isEmpty()) return
+        if (pkg != lastDebugPackage && eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            lastDebugPackage = pkg
+            Log.d(TAG, "Window changed -> $pkg")
+        }
         if (pkg == packageName) {
             hideAccessibilityShield()
             return

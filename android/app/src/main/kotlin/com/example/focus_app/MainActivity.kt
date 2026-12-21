@@ -1,5 +1,6 @@
 package com.example.focus_app
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.app.AppOpsManager
 import android.app.Notification
@@ -18,6 +19,7 @@ import android.os.Process
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.text.TextUtils
+import android.view.accessibility.AccessibilityManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -225,6 +227,22 @@ class MainActivity : FlutterActivity() {
 
     private fun hasAccessibilityPermission(): Boolean {
         val expectedComponent = ComponentName(this, FocusAccessibilityService::class.java)
+        val am = getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+        val boundList = am?.getEnabledAccessibilityServiceList(
+            AccessibilityServiceInfo.FEEDBACK_ALL_MASK,
+        )
+        if (boundList != null && boundList.any {
+                val si = it.resolveInfo?.serviceInfo
+                si != null && si.packageName == packageName &&
+                    si.name == FocusAccessibilityService::class.java.name
+            }
+        ) {
+            return true
+        }
+        if (am != null) {
+            // Setting may still be checked, yet Android unbound/crashed the service.
+            return false
+        }
         val enabledServices = Settings.Secure.getString(
             contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
