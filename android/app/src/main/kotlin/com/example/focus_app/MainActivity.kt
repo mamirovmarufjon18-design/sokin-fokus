@@ -277,7 +277,7 @@ class MainActivity : FlutterActivity() {
         if (packages.isEmpty() || durationSeconds <= 0) return
         val endMillis = System.currentTimeMillis() + (durationSeconds * 1000L)
         getSharedPreferences(FocusBlockerService.PREFS_NAME, Context.MODE_PRIVATE).edit()
-            .putStringSet(FocusBlockerService.KEY_MANUAL_PACKAGES, packages.toSet())
+            .putStringSet(FocusBlockerService.KEY_MANUAL_PACKAGES, HashSet(packages))
             .putLong(FocusBlockerService.KEY_MANUAL_END_MILLIS, endMillis)
             .putString(FocusBlockerService.KEY_MANUAL_TITLE, taskTitle)
             .apply()
@@ -313,7 +313,7 @@ class MainActivity : FlutterActivity() {
             .putBoolean(FocusBlockerService.KEY_SCHEDULE_ENABLED, enabled)
             .putInt(FocusBlockerService.KEY_SCHEDULE_START, startMinutes)
             .putInt(FocusBlockerService.KEY_SCHEDULE_END, endMinutes)
-            .putStringSet(FocusBlockerService.KEY_SCHEDULE_PACKAGES, packages.toSet())
+            .putStringSet(FocusBlockerService.KEY_SCHEDULE_PACKAGES, HashSet(packages))
             .apply()
 
         val intent = Intent(this, FocusBlockerService::class.java).apply {

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sokin Fokus — Maxfiylik Siyosati / Privacy Policy</title>
+  <style>
+    :root {
+      --bg: #f5f4ef;
+      --card: #ffffff;
+      --primary: #146c5e;
+      --text: #182320;
+      --muted: #52635e;
+      --border: #dfe3dc;
+    }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 24px 16px;
+    }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 24px;
+    }
+    h1 {
+      color: var(--primary);
+      margin-top: 0;
+      font-size: 1.7rem;
+    }
+    h2 {
+      color: var(--primary);
+      font-size: 1.15rem;
+      margin-top: 24px;
+    }
+    p, li {
+      color: var(--text);
+      font-size: 0.96rem;
+    }
+    .muted {
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 28px 0;
+    }
+    a {
+      color: var(--primary);
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>Sokin Fokus — Maxfiylik Siyosati</h1>
+    <p class="muted">Oxirgi yangilanish: 2026-yil 21-dekabr · Paket nomi: <code>uz.sokinfokus.app</code></p>
+
+    <p>
+      <strong>Sokin Fokus</strong> ilovasi foydalanuvchilarning shaxsiy hayotini hurmat qiladi.
+      Kun tartibi, vazifalar, fokus statistikasi va bloklash jadvali ma'lumotlari asosan
+      foydalanuvchining o'z qurilmasida mahalliy saqlanadi va uchinchi tomonlarga sotilmaydi.
+    </p>
+
+    <h2>1. Maxsus imkoniyatlar (AccessibilityService API)</h2>
+    <p>
+      Ilova Android tizimidagi <code>AccessibilityService</code> xizmatidan <strong>faqat</strong>
+      foydalanuvchi tomonidan tanlangan chalg'ituvchi ilovalar (masalan, Instagram, TikTok, YouTube, Telegram)
+      belgilangan fokus vaqtida ochilganini aniqlash va ularning ustiga diqqat qalqonini chiqarish uchun foydalanadi.
+    </p>
+    <ul>
+      <li>Ekran mazmuni, yozishmalar, parollar yoki tugma bosishlari <strong>o'qilmaydi</strong> va yig'ilmaydi.</li>
+      <li>Accessibility ma'lumotlari hech qanday serverga yuborilmaydi; barcha tekshiruv faqat qurilmaning o'zida bajariladi.</li>
+      <li>Foydalanuvchi ushbu ruxsatni istalgan vaqtda tizim sozlamalaridan o'chirib qo'yishi mumkin.</li>
+    </ul>
+
+    <h2>2. Boshqa tizim ruxsatlari</h2>
+    <ul>
+      <li><strong>PACKAGE_USAGE_STATS</strong>: faqat faol fokus yoki jadval paytida oldingi plandagi ilova paket nomini aniqlash uchun ishlatiladi.</li>
+      <li><strong>SYSTEM_ALERT_WINDOW</strong>: bloklangan ilova ochilganda diqqat qalqoni oynasini ko'rsatish uchun ishlatiladi.</li>
+      <li><strong>POST_NOTIFICATIONS</strong>: rejalashtirilgan vazifa va fokus taymeri eslatmalarini chiqarish uchun ishlatiladi.</li>
+    </ul>
+
+    <h2>3. AI Yordamchi va Internet</h2>
+    <p>
+      AI Yordamchi bo'limidan foydalanilganda, foydalanuvchi o'zi kiritgan savol yoki rasm to'g'ridan-to'g'ri
+      Google Gemini API xizmatiga foydalanuvchining o'z API kaliti orqali yuboriladi. Agar foydalanuvchi AI bo'limini
+      ishlatmasa, hech qanday so'rov yuborilmaydi.
+    </p>
+
+    <h2>4. Aloqa</h2>
+    <p>
+      Savollar yoki ma'lumotlar bilan bog'liq murojaatlar uchun:
+      <a href="https://github.com/mamirovmarufjon18-design/sokin-fokus/issues">GitHub Support</a>
+    </p>
+
+    <hr />
+
+    <h1>Privacy Policy (English)</h1>
+    <p class="muted">Last updated: December 21, 2026 · Application ID: <code>uz.sokinfokus.app</code></p>
+
+    <p>
+      <strong>Sokin Fokus</strong> respects your privacy. Tasks, focus statistics, and distraction-blocking
+      schedules are stored locally on your device. We do not sell, rent, or trade personal user data.
+    </p>
+
+    <h2>AccessibilityService API Disclosure</h2>
+    <p>
+      Sokin Fokus uses Android's <code>AccessibilityService</code> API <strong>strictly</strong> to detect
+      when a user-selected distracting app (such as Instagram, TikTok, YouTube, or Telegram) enters the
+      foreground during an active focus session or user-configured schedule, and to display a focus shield
+      overlay / return to focus.
+    </p>
+    <ul>
+      <li>Sokin Fokus does <strong>not</strong> read screen text, personal messages, passwords, or keystrokes (<code>canRetrieveWindowContent="false"</code>).</li>
+      <li>No Accessibility data leaves the device or is transmitted to external servers.</li>
+      <li>Usage of this permission is entirely optional and user-controlled via prominent in-app disclosure and system settings.</li>
+    </ul>
+
+    <h2>Other Permissions &amp; Data</h2>
+    <ul>
+      <li><strong>PACKAGE_USAGE_STATS &amp; SYSTEM_ALERT_WINDOW</strong>: used solely on-device to identify selected distracting apps and display the blocking shield during active focus schedules.</li>
+      <li><strong>Optional Gemini AI Assistant</strong>: prompts or images submitted by the user are sent directly to Google Gemini only when initiated by the user with their own API key.</li>
+    </ul>
+  </main>
+</body>
+</html>

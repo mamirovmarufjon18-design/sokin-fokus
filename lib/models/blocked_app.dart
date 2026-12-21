@@ -44,6 +44,7 @@ class BlockedApp {
           'com.zhiliaoapp.musically',
           'com.ss.android.ugc.trill',
           'com.zhiliaoapp.musically.go',
+          'com.ss.android.ugc.trill.go',
           'com.ss.android.ugc.aweme',
         ],
         isSelected: true,

@@ -12,6 +12,7 @@ import '../services/admin_auth.dart';
 import '../services/app_blocker_service.dart';
 import '../services/cloud_sync_service.dart';
 import '../services/storage_service.dart';
+import '../widgets/accessibility_disclosure_dialog.dart';
 import '../widgets/pro_membership_sheet.dart';
 import '../widgets/strict_unlock_dialog.dart';
 import 'ai_assistant_screen.dart';
@@ -424,7 +425,12 @@ class _TaskListScreenState extends State<TaskListScreen> {
               ? SnackBarAction(
                   label: 'Yoqish',
                   onPressed: () {
-                    unawaited(_blockerService.requestAccessibilityPermission());
+                    unawaited(
+                      requestAccessibilityWithDisclosure(
+                        context,
+                        _blockerService,
+                      ),
+                    );
                   },
                 )
               : null,
@@ -2724,8 +2730,16 @@ class _BlockerSettingsSheetState extends State<_BlockerSettingsSheet>
                                     'Maxsus imkoniyatlar (Redmi uchun tezkor blok)',
                                 granted: status.accessibilityGranted,
                                 onRequest: () async {
-                                  await widget.blockerService
-                                      .requestAccessibilityPermission();
+                                  if (status.accessibilityGranted) {
+                                    await widget.blockerService
+                                        .requestAccessibilityPermission();
+                                  } else {
+                                    await requestAccessibilityWithDisclosure(
+                                      context,
+                                      widget.blockerService,
+                                    );
+                                  }
+                                  if (!mounted) return;
                                   await _loadPermissions();
                                 },
                               ),

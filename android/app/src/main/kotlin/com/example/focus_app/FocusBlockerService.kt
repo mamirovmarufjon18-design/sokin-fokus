@@ -138,8 +138,31 @@ class FocusBlockerService : Service() {
         }
     }
 
+    override fun onCreate() {
+        super.onCreate()
+        restoreState()
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        if (intent == null) {
+            restoreState()
+            val hasManual = manualEndTimeMillis > System.currentTimeMillis() && manualPackages.isNotEmpty()
+            val hasSchedule = scheduleEnabled && schedulePackages.isNotEmpty()
+            if (hasManual || hasSchedule) {
+                val label = if (hasSchedule) {
+                    "Jadval qalqoni: ${formatMinutes(scheduleStartMinutes)} – ${formatMinutes(scheduleEndMinutes)}"
+                } else {
+                    "Chalg'ituvchi ilovalar bloklangan"
+                }
+                ensureMonitoringStarted(label)
+            } else {
+                stopMonitoringAndSelf()
+                return START_NOT_STICKY
+            }
+            return START_STICKY
+        }
+
+        when (intent.action) {
             ACTION_START_MANUAL -> {
                 val pkgs = intent.getStringArrayListExtra(EXTRA_PACKAGES) ?: arrayListOf()
                 val durationSeconds = intent.getIntExtra(EXTRA_DURATION_SECONDS, 0)
@@ -208,8 +231,8 @@ class FocusBlockerService : Service() {
             .putBoolean(KEY_SCHEDULE_ENABLED, scheduleEnabled)
             .putInt(KEY_SCHEDULE_START, scheduleStartMinutes)
             .putInt(KEY_SCHEDULE_END, scheduleEndMinutes)
-            .putStringSet(KEY_SCHEDULE_PACKAGES, schedulePackages)
-            .putStringSet(KEY_MANUAL_PACKAGES, manualPackages)
+            .putStringSet(KEY_SCHEDULE_PACKAGES, HashSet(schedulePackages))
+            .putStringSet(KEY_MANUAL_PACKAGES, HashSet(manualPackages))
             .putLong(KEY_MANUAL_END_MILLIS, manualEndTimeMillis)
             .putString(KEY_MANUAL_TITLE, manualTaskTitle)
             .apply()

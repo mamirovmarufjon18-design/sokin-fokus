@@ -20,6 +20,7 @@ import 'package:focus_app/services/gemini_ai_service.dart';
 import 'package:focus_app/services/http_transport.dart';
 import 'package:focus_app/services/image_picker_service.dart';
 import 'package:focus_app/services/storage_service.dart';
+import 'package:focus_app/widgets/accessibility_disclosure_dialog.dart';
 import 'package:focus_app/widgets/strict_unlock_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,6 +28,7 @@ class _SpyAppBlockerService extends AppBlockerService {
   int startCalls = 0;
   int stopCalls = 0;
   int scheduleSyncCalls = 0;
+  int accessibilityRequestCalls = 0;
   int lastDurationSeconds = 0;
   bool? lastScheduleEnabled;
   int? lastScheduleStart;
@@ -45,6 +47,11 @@ class _SpyAppBlockerService extends AppBlockerService {
     startCalls++;
     lastDurationSeconds = durationSeconds;
     lastPackages = List<String>.from(packages);
+  }
+
+  @override
+  Future<void> requestAccessibilityPermission() async {
+    accessibilityRequestCalls++;
   }
 
   @override
@@ -1103,6 +1110,49 @@ void main() {
           findsOneWidget,
         );
         expect(find.byKey(const Key('ai_quiz_score_banner')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Accessibility disclosure dialog explains usage and only requests settings after consent',
+      (tester) async {
+        final spyBlocker = _SpyAppBlockerService();
+        var latestResult = false;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: FilledButton(
+                    onPressed: () async {
+                      latestResult = await requestAccessibilityWithDisclosure(
+                        context,
+                        spyBlocker,
+                      );
+                    },
+                    child: const Text('AskA11y'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('AskA11y'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('accessibility_disclosure_dialog')), findsOneWidget);
+
+        await tester.tap(find.text('Bekor qilish'));
+        await tester.pumpAndSettle();
+        expect(latestResult, isFalse);
+        expect(spyBlocker.accessibilityRequestCalls, 0);
+
+        await tester.tap(find.text('AskA11y'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('accessibility_disclosure_accept')));
+        await tester.pumpAndSettle();
+        expect(latestResult, isTrue);
+        expect(spyBlocker.accessibilityRequestCalls, 1);
       },
     );
   });
