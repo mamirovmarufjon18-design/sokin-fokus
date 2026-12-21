@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -56,8 +57,8 @@ class FocusAccessibilityService : AccessibilityService() {
             lastDebugPackage = pkg
             Log.d(TAG, "Window changed -> $pkg")
         }
+        // Ignore events originating from our own overlay window while shield is displayed.
         if (pkg == packageName) {
-            hideAccessibilityShield()
             return
         }
 
@@ -92,6 +93,8 @@ class FocusAccessibilityService : AccessibilityService() {
         if (!activePackages.contains(pkg)) {
             if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
                 !isTransientSystemUi(pkg) &&
+                !pkg.contains("launcher") &&
+                !pkg.contains("miui.home") &&
                 now - lastShieldShownAtMillis > SHIELD_STICKY_MS
             ) {
                 hideAccessibilityShield()
@@ -182,6 +185,16 @@ class FocusAccessibilityService : AccessibilityService() {
             setPadding(72, 72, 72, 72)
             isClickable = true
             isFocusable = true
+            isFocusableInTouchMode = true
+            setOnKeyListener { _, keyCode, keyEvent ->
+                if (keyCode == KeyEvent.KEYCODE_BACK && keyEvent.action == KeyEvent.ACTION_UP) {
+                    hideAccessibilityShield()
+                    performGlobalAction(GLOBAL_ACTION_HOME)
+                    true
+                } else {
+                    false
+                }
+            }
         }
 
         val badge = TextView(this).apply {
@@ -255,11 +268,13 @@ class FocusAccessibilityService : AccessibilityService() {
 
         try {
             wm.addView(root, params)
+            root.requestFocus()
             shieldOverlayView = root
             shieldTitleView = headline
             shieldDescView = description
             currentOverlayPackage = blockedPkg
             lastShieldShownAtMillis = System.currentTimeMillis()
+            FocusBlockerService.isAccessibilityShieldVisible = true
         } catch (e: Exception) {
             Log.w(TAG, "TYPE_ACCESSIBILITY_OVERLAY failed, falling back to FocusShieldActivity", e)
             launchShieldActivityFallback(blockedPkg, activeTitle, remainingMinutes)
@@ -278,6 +293,7 @@ class FocusAccessibilityService : AccessibilityService() {
             shieldTitleView = null
             shieldDescView = null
             currentOverlayPackage = null
+            FocusBlockerService.isAccessibilityShieldVisible = false
         }
     }
 

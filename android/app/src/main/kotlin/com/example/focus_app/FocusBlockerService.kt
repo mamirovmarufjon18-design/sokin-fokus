@@ -56,6 +56,9 @@ class FocusBlockerService : Service() {
         private const val NOTIFICATION_ID = 4041
         private const val ACTIVE_POLL_MS = 700L
         private const val IDLE_SCHEDULE_POLL_MS = 10000L
+
+        @Volatile
+        var isAccessibilityShieldVisible: Boolean = false
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -348,10 +351,12 @@ class FocusBlockerService : Service() {
             currentPkg != packageName &&
             activePackages.contains(currentPkg)
         ) {
-            mainHandler.post {
-                showShieldOverlay(currentPkg, activeTitle, remainingMinutes)
+            if (!isAccessibilityShieldVisible) {
+                mainHandler.post {
+                    showShieldOverlay(currentPkg, activeTitle, remainingMinutes)
+                }
             }
-        } else {
+        } else if (!isAccessibilityShieldVisible) {
             mainHandler.post {
                 hideShieldOverlay()
             }
