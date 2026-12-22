@@ -9,12 +9,14 @@ class BlockerPlatformStatus {
   final bool accessibilityGranted;
   final bool usageStatsGranted;
   final bool overlayGranted;
+  final bool batteryUnrestricted;
 
   const BlockerPlatformStatus({
     required this.isNativeAndroid,
     this.accessibilityGranted = false,
     required this.usageStatsGranted,
     required this.overlayGranted,
+    this.batteryUnrestricted = true,
   });
 
   bool get allPermissionsGranted =>
@@ -49,6 +51,8 @@ class AppBlockerService {
             result?['accessibilityGranted'] as bool? ?? false,
         usageStatsGranted: result?['usageStatsGranted'] as bool? ?? false,
         overlayGranted: result?['overlayGranted'] as bool? ?? false,
+        batteryUnrestricted:
+            result?['batteryUnrestricted'] as bool? ?? false,
       );
     } on MissingPluginException {
       return const BlockerPlatformStatus(
@@ -89,6 +93,15 @@ class AppBlockerService {
       await _channel.invokeMethod<void>('requestOverlayPermission');
     } on MissingPluginException {
       // Ignored in tests or non-native builds.
+    }
+  }
+
+  Future<void> requestBatteryOptimization() async {
+    if (!isAndroidNative) return;
+    try {
+      await _channel.invokeMethod<void>('requestBatteryOptimization');
+    } on MissingPluginException {
+      // Ignored safely.
     }
   }
 

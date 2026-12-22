@@ -15,6 +15,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.Process
 import android.provider.OpenableColumns
 import android.provider.Settings
@@ -61,8 +62,26 @@ class MainActivity : FlutterActivity() {
                                 "accessibilityGranted" to hasAccessibilityPermission(),
                                 "usageStatsGranted" to hasUsageStatsPermission(),
                                 "overlayGranted" to hasOverlayPermission(),
+                                "batteryUnrestricted" to hasBatteryOptimizationExemption(),
                             ),
                         )
+                    }
+                    "requestBatteryOptimization" -> {
+                        val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        try {
+                            startActivity(intent)
+                        } catch (_: Exception) {
+                            val fallback = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:$packageName"),
+                            ).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(fallback)
+                        }
+                        result.success(null)
                     }
                     "requestAccessibilityPermission" -> {
                         val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
@@ -282,6 +301,15 @@ class MainActivity : FlutterActivity() {
     private fun hasOverlayPermission(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Settings.canDrawOverlays(this)
+        } else {
+            true
+        }
+    }
+
+    private fun hasBatteryOptimizationExemption(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            pm?.isIgnoringBatteryOptimizations(packageName) == true
         } else {
             true
         }

@@ -59,6 +59,14 @@ class FocusBlockerService : Service() {
 
         @Volatile
         var isAccessibilityShieldVisible: Boolean = false
+
+        @Volatile
+        private var activeInstance: FocusBlockerService? = null
+
+        fun dismissFallbackOverlay() {
+            val instance = activeInstance ?: return
+            instance.mainHandler.post { instance.hideShieldOverlay() }
+        }
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -143,6 +151,7 @@ class FocusBlockerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        activeInstance = this
         restoreState()
     }
 
@@ -580,6 +589,9 @@ class FocusBlockerService : Service() {
     }
 
     override fun onDestroy() {
+        if (activeInstance === this) {
+            activeInstance = null
+        }
         isMonitoring = false
         mainHandler.removeCallbacks(monitorRunnable)
         hideShieldOverlay()

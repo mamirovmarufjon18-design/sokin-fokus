@@ -267,6 +267,8 @@ class FocusAccessibilityService : AccessibilityService() {
         }
 
         try {
+            FocusBlockerService.isAccessibilityShieldVisible = true
+            FocusBlockerService.dismissFallbackOverlay()
             wm.addView(root, params)
             root.requestFocus()
             shieldOverlayView = root
@@ -274,7 +276,6 @@ class FocusAccessibilityService : AccessibilityService() {
             shieldDescView = description
             currentOverlayPackage = blockedPkg
             lastShieldShownAtMillis = System.currentTimeMillis()
-            FocusBlockerService.isAccessibilityShieldVisible = true
         } catch (e: Exception) {
             Log.w(TAG, "TYPE_ACCESSIBILITY_OVERLAY failed, falling back to FocusShieldActivity", e)
             launchShieldActivityFallback(blockedPkg, activeTitle, remainingMinutes)

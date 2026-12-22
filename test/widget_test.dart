@@ -601,13 +601,40 @@ void main() {
         expect(find.text('Fokus statistikasi'), findsOneWidget);
         expect(find.text('So\'nggi 7 kun'), findsOneWidget);
 
-        // Return to Kun tartibi tab and stop quick block.
+        // Return to Kun tartibi tab and verify active block is time-locked.
         await tester.tap(find.text('Kun tartibi'));
         await tester.pumpAndSettle();
 
+        expect(find.text('Qulflangan'), findsOneWidget);
         await tester.tap(find.byKey(const Key('stop_quick_block')));
         await tester.pumpAndSettle();
-        expect(find.textContaining('2 soatlik qalqon faol'), findsNothing);
+        expect(
+          find.text(
+            'Vaqt qulfi faol! Belgilangan vaqt tugamaguncha blokni o\'chirib bo\'lmaydi.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('2 soatlik qalqon faol'), findsOneWidget);
+
+        // Open blocker settings while locked: cannot disable schedule or Instagram, can add YouTube.
+        await tester.tap(find.byKey(const Key('open_blocker_sheet')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('blocker_time_lock_banner')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('schedule_block_switch')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const Key('blocker_app_switch_instagram')));
+        await tester.tap(find.byKey(const Key('blocker_app_switch_instagram')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const Key('blocker_app_switch_youtube')));
+        await tester.tap(find.byKey(const Key('blocker_app_switch_youtube')));
+        await tester.pumpAndSettle();
+        final saveLockedBtn = find.text('Himoya ro\'yxatini saqlash');
+        await tester.ensureVisible(saveLockedBtn);
+        await tester.tap(saveLockedBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.text('3 ilova'), findsOneWidget);
+        expect(find.textContaining('2 soatlik qalqon faol'), findsOneWidget);
       },
     );
 

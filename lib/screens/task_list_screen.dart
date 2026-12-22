@@ -14,7 +14,6 @@ import '../services/cloud_sync_service.dart';
 import '../services/storage_service.dart';
 import '../widgets/accessibility_disclosure_dialog.dart';
 import '../widgets/pro_membership_sheet.dart';
-import '../widgets/strict_unlock_dialog.dart';
 import 'ai_assistant_screen.dart';
 import 'focus_timer_screen.dart';
 import 'stats_screen.dart';
@@ -466,14 +465,18 @@ class _TaskListScreenState extends State<TaskListScreen> {
   }
 
   Future<void> _stopQuickBlock() async {
-    if (_strictModeEnabled && _isQuickBlockActive) {
-      final unlocked = await showStrictUnlockDialog(
-        context,
-        actionTitle: 'Tez himoyani to\'xtatish',
-        description:
-            'Qat\'iy rejim yoqilgan. Chalg\'ituvchi ilovalar qalqonini o\'chirish uchun amalni yeching:',
-      );
-      if (!unlocked || !mounted) return;
+    if (_isQuickBlockActive) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Vaqt qulfi faol! Belgilangan vaqt tugamaguncha blokni o\'chirib bo\'lmaydi.',
+            ),
+          ),
+        );
+      return;
     }
 
     _quickBlockTicker?.cancel();
@@ -685,6 +688,11 @@ class _TaskListScreenState extends State<TaskListScreen> {
   }
 
   Future<void> _showBlockerSettingsSheet() async {
+    final lockedWhileEditing = _isAnyShieldActive;
+    final previousSelectedIds = _blockedApps
+        .where((a) => a.isSelected)
+        .map((a) => a.id)
+        .toSet();
     final result = await showModalBottomSheet<_BlockerSheetResult>(
       context: context,
       isScrollControlled: true,
@@ -694,15 +702,30 @@ class _TaskListScreenState extends State<TaskListScreen> {
         initialApps: _blockedApps,
         initialSchedule: _scheduleRule,
         initialStrictMode: _strictModeEnabled,
+        isShieldLocked: lockedWhileEditing,
+        isQuickBlockActive: _isQuickBlockActive,
         blockerService: _blockerService,
       ),
     );
 
     if (!mounted || result == null) return;
+    final safeApps = lockedWhileEditing
+        ? result.apps
+            .map(
+              (app) => previousSelectedIds.contains(app.id)
+                  ? app.copyWith(isSelected: true)
+                  : app,
+            )
+            .toList()
+        : result.apps;
     setState(() {
-      _blockedApps = result.apps;
-      _scheduleRule = result.scheduleRule;
-      _strictModeEnabled = result.strictModeEnabled;
+      _blockedApps = safeApps;
+      if (!lockedWhileEditing) {
+        _scheduleRule = result.scheduleRule;
+        _strictModeEnabled = result.strictModeEnabled;
+      } else {
+        _strictModeEnabled = _strictModeEnabled || result.strictModeEnabled;
+      }
     });
     _persistBlockedApps();
     unawaited(_storage.saveScheduleRule(_scheduleRule));
@@ -711,7 +734,12 @@ class _TaskListScreenState extends State<TaskListScreen> {
     unawaited(_publishCloudIfAuthenticated());
 
     if (result.quickBlockMinutes != null) {
-      await _startQuickBlock(result.quickBlockMinutes!);
+      final candidateEndMs = _now()
+          .add(Duration(minutes: result.quickBlockMinutes!))
+          .millisecondsSinceEpoch;
+      if (_quickBlockEndMillis == null || candidateEndMs > _quickBlockEndMillis!) {
+        await _startQuickBlock(result.quickBlockMinutes!);
+      }
     }
   }
 
@@ -1459,13 +1487,14 @@ class _TaskListScreenState extends State<TaskListScreen> {
             ),
             const SizedBox(width: 8),
             if (isQuick)
-              OutlinedButton(
+              OutlinedButton.icon(
                 key: const Key('stop_quick_block'),
                 onPressed: _stopQuickBlock,
                 style: OutlinedButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                 ),
-                child: const Text('Yopish'),
+                icon: const Icon(Icons.lock_rounded, size: 15),
+                label: const Text('Qulflangan'),
               )
             else
               FilledButton.tonal(
@@ -2499,12 +2528,16 @@ class _BlockerSettingsSheet extends StatefulWidget {
   final List<BlockedApp> initialApps;
   final ScheduleBlockRule initialSchedule;
   final bool initialStrictMode;
+  final bool isShieldLocked;
+  final bool isQuickBlockActive;
   final AppBlockerService blockerService;
 
   const _BlockerSettingsSheet({
     required this.initialApps,
     required this.initialSchedule,
     required this.initialStrictMode,
+    required this.isShieldLocked,
+    required this.isQuickBlockActive,
     required this.blockerService,
   });
 
@@ -2517,6 +2550,7 @@ class _BlockerSettingsSheetState extends State<_BlockerSettingsSheet>
   late List<BlockedApp> _apps;
   late ScheduleBlockRule _schedule;
   late bool _strictModeEnabled;
+  late final Set<String> _initiallySelectedIds;
   BlockerPlatformStatus? _status;
 
   @override
@@ -2526,6 +2560,10 @@ class _BlockerSettingsSheetState extends State<_BlockerSettingsSheet>
     _apps = List<BlockedApp>.from(widget.initialApps);
     _schedule = widget.initialSchedule;
     _strictModeEnabled = widget.initialStrictMode;
+    _initiallySelectedIds = widget.initialApps
+        .where((a) => a.isSelected)
+        .map((a) => a.id)
+        .toSet();
     unawaited(_loadPermissions());
   }
 
@@ -2606,6 +2644,41 @@ class _BlockerSettingsSheetState extends State<_BlockerSettingsSheet>
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
+                if (widget.isShieldLocked) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    key: const Key('blocker_time_lock_banner'),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: scheme.tertiaryContainer.withValues(alpha: 0.7),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: scheme.tertiary.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.lock_clock_rounded,
+                          size: 18,
+                          color: scheme.onTertiaryContainer,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Vaqt qulfi faol: muddat tugamaguncha bloklangan ilovalar va jadvalni o\'chirib bo\'lmaydi.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onTertiaryContainer,
+                              fontWeight: FontWeight.w700,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Material(
                   color: scheme.surfaceContainerLow,
@@ -2621,15 +2694,19 @@ class _BlockerSettingsSheetState extends State<_BlockerSettingsSheet>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         SwitchListTile.adaptive(
+                          key: const Key('schedule_block_switch'),
                           dense: true,
                           visualDensity: VisualDensity.compact,
                           contentPadding: EdgeInsets.zero,
                           value: _schedule.enabled,
-                          onChanged: (val) {
-                            setState(() {
-                              _schedule = _schedule.copyWith(enabled: val);
-                            });
-                          },
+                          onChanged: widget.isShieldLocked
+                              ? null
+                              : (val) {
+                                  setState(() {
+                                    _schedule =
+                                        _schedule.copyWith(enabled: val);
+                                  });
+                                },
                           title: const Text(
                             'Jadval bo\'yicha avtomatik bloklash',
                             style: TextStyle(
@@ -2647,9 +2724,10 @@ class _BlockerSettingsSheetState extends State<_BlockerSettingsSheet>
                           children: [
                             Expanded(
                               child: OutlinedButton.icon(
-                                onPressed: _schedule.enabled
-                                    ? () => _pickScheduleTime(isStart: true)
-                                    : null,
+                                onPressed:
+                                    !widget.isShieldLocked && _schedule.enabled
+                                        ? () => _pickScheduleTime(isStart: true)
+                                        : null,
                                 icon: const Icon(Icons.schedule_rounded, size: 16),
                                 label: Text('Dan: ${_schedule.startTime}'),
                               ),
@@ -2657,9 +2735,10 @@ class _BlockerSettingsSheetState extends State<_BlockerSettingsSheet>
                             const SizedBox(width: 8),
                             Expanded(
                               child: OutlinedButton.icon(
-                                onPressed: _schedule.enabled
-                                    ? () => _pickScheduleTime(isStart: false)
-                                    : null,
+                                onPressed:
+                                    !widget.isShieldLocked && _schedule.enabled
+                                        ? () => _pickScheduleTime(isStart: false)
+                                        : null,
                                 icon: const Icon(Icons.schedule_rounded, size: 16),
                                 label: Text('Gacha: ${_schedule.endTime}'),
                               ),
@@ -2675,27 +2754,31 @@ class _BlockerSettingsSheetState extends State<_BlockerSettingsSheet>
                               avatar:
                                   const Icon(Icons.lock_clock_rounded, size: 16),
                               label: const Text('1 soat yopish'),
-                              onPressed: () => Navigator.of(context).pop(
-                                _BlockerSheetResult(
-                                  apps: _apps,
-                                  scheduleRule: _schedule,
-                                  strictModeEnabled: _strictModeEnabled,
-                                  quickBlockMinutes: 60,
-                                ),
-                              ),
+                              onPressed: widget.isQuickBlockActive
+                                  ? null
+                                  : () => Navigator.of(context).pop(
+                                        _BlockerSheetResult(
+                                          apps: _apps,
+                                          scheduleRule: _schedule,
+                                          strictModeEnabled: _strictModeEnabled,
+                                          quickBlockMinutes: 60,
+                                        ),
+                                      ),
                             ),
                             ActionChip(
                               avatar:
                                   const Icon(Icons.lock_clock_rounded, size: 16),
                               label: const Text('2 soat yopish'),
-                              onPressed: () => Navigator.of(context).pop(
-                                _BlockerSheetResult(
-                                  apps: _apps,
-                                  scheduleRule: _schedule,
-                                  strictModeEnabled: _strictModeEnabled,
-                                  quickBlockMinutes: 120,
-                                ),
-                              ),
+                              onPressed: widget.isQuickBlockActive
+                                  ? null
+                                  : () => Navigator.of(context).pop(
+                                        _BlockerSheetResult(
+                                          apps: _apps,
+                                          scheduleRule: _schedule,
+                                          strictModeEnabled: _strictModeEnabled,
+                                          quickBlockMinutes: 120,
+                                        ),
+                                      ),
                             ),
                           ],
                         ),
@@ -2763,6 +2846,17 @@ class _BlockerSettingsSheetState extends State<_BlockerSettingsSheet>
                                   await _loadPermissions();
                                 },
                               ),
+                              const SizedBox(height: 6),
+                              _PermissionRow(
+                                title:
+                                    'Batareya cheklovisiz (Redmi fonda o\'chmasin)',
+                                granted: status.batteryUnrestricted,
+                                onRequest: () async {
+                                  await widget.blockerService
+                                      .requestBatteryOptimization();
+                                  await _loadPermissions();
+                                },
+                              ),
                               const SizedBox(height: 8),
                               Wrap(
                                 spacing: 8,
@@ -2814,21 +2908,28 @@ class _BlockerSettingsSheetState extends State<_BlockerSettingsSheet>
                 const SizedBox(height: 8),
                 ...List.generate(_apps.length, (index) {
                   final app = _apps[index];
+                  final isAppLocked =
+                      widget.isShieldLocked && _initiallySelectedIds.contains(app.id);
                   return SwitchListTile.adaptive(
+                    key: Key('blocker_app_switch_${app.id}'),
                     dense: true,
                     visualDensity: VisualDensity.compact,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                     value: app.isSelected,
-                    onChanged: (value) {
-                      setState(() {
-                        _apps[index] = app.copyWith(isSelected: value);
-                      });
-                    },
+                    onChanged: isAppLocked
+                        ? null
+                        : (value) {
+                            setState(() {
+                              _apps[index] = app.copyWith(isSelected: value);
+                            });
+                          },
                     title: Text(
                       app.name,
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    subtitle: Text(app.subtitle),
+                    subtitle: Text(
+                      isAppLocked ? '${app.subtitle} (Qulflangan)' : app.subtitle,
+                    ),
                   );
                 }),
                 const SizedBox(height: 8),
@@ -2843,11 +2944,13 @@ class _BlockerSettingsSheetState extends State<_BlockerSettingsSheet>
                       side: BorderSide(color: scheme.outlineVariant),
                     ),
                     value: _strictModeEnabled,
-                    onChanged: (value) {
-                      setState(() {
-                        _strictModeEnabled = value;
-                      });
-                    },
+                    onChanged: widget.isShieldLocked && widget.initialStrictMode
+                        ? null
+                        : (value) {
+                            setState(() {
+                              _strictModeEnabled = value;
+                            });
+                          },
                     title: const Text(
                       'Qat\'iy rejim (Qulf)',
                       style: TextStyle(fontWeight: FontWeight.w700),
