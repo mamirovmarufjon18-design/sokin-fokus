@@ -6,21 +6,26 @@ import 'image_picker_service.dart';
 
 class BlockerPlatformStatus {
   final bool isNativeAndroid;
+  final bool isNativeIOS;
   final bool accessibilityGranted;
   final bool usageStatsGranted;
   final bool overlayGranted;
   final bool batteryUnrestricted;
+  final bool notificationsGranted;
 
   const BlockerPlatformStatus({
     required this.isNativeAndroid,
+    this.isNativeIOS = false,
     this.accessibilityGranted = false,
     required this.usageStatsGranted,
     required this.overlayGranted,
     this.batteryUnrestricted = true,
+    this.notificationsGranted = false,
   });
 
-  bool get allPermissionsGranted =>
-      accessibilityGranted || (usageStatsGranted && overlayGranted);
+  bool get allPermissionsGranted => isNativeIOS
+      ? notificationsGranted
+      : (accessibilityGranted || (usageStatsGranted && overlayGranted));
 }
 
 class AppBlockerService {
@@ -33,8 +38,13 @@ class AppBlockerService {
   bool get isAndroidNative =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+  bool get isIOSNative =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  bool get isMobileNative => isAndroidNative || isIOSNative;
+
   Future<BlockerPlatformStatus> getPermissionStatus() async {
-    if (!isAndroidNative) {
+    if (!isMobileNative) {
       return const BlockerPlatformStatus(
         isNativeAndroid: false,
         usageStatsGranted: false,
@@ -46,26 +56,44 @@ class AppBlockerService {
       final result =
           await _channel.invokeMapMethod<String, dynamic>('checkPermissions');
       return BlockerPlatformStatus(
-        isNativeAndroid: true,
+        isNativeAndroid: isAndroidNative,
+        isNativeIOS: isIOSNative || (result?['isNativeIOS'] as bool? ?? false),
         accessibilityGranted:
             result?['accessibilityGranted'] as bool? ?? false,
         usageStatsGranted: result?['usageStatsGranted'] as bool? ?? false,
         overlayGranted: result?['overlayGranted'] as bool? ?? false,
         batteryUnrestricted:
             result?['batteryUnrestricted'] as bool? ?? false,
+        notificationsGranted:
+            result?['notificationsGranted'] as bool? ?? false,
       );
     } on MissingPluginException {
-      return const BlockerPlatformStatus(
-        isNativeAndroid: true,
+      return BlockerPlatformStatus(
+        isNativeAndroid: isAndroidNative,
+        isNativeIOS: isIOSNative,
         usageStatsGranted: false,
         overlayGranted: false,
       );
     } on PlatformException {
-      return const BlockerPlatformStatus(
-        isNativeAndroid: true,
+      return BlockerPlatformStatus(
+        isNativeAndroid: isAndroidNative,
+        isNativeIOS: isIOSNative,
         usageStatsGranted: false,
         overlayGranted: false,
       );
+    }
+  }
+
+  Future<bool> requestNotificationPermission() async {
+    if (!isIOSNative) return false;
+    try {
+      final granted =
+          await _channel.invokeMethod<bool>('requestNotificationPermission');
+      return granted ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
     }
   }
 
@@ -106,7 +134,7 @@ class AppBlockerService {
   }
 
   Future<void> openAppSettings() async {
-    if (!isAndroidNative) return;
+    if (!isMobileNative) return;
     try {
       await _channel.invokeMethod<void>('openAppSettings');
     } on MissingPluginException {
@@ -129,7 +157,7 @@ class AppBlockerService {
     required String taskTitle,
   }) async {
     _isSessionActive = packages.isNotEmpty;
-    if (!isAndroidNative || packages.isEmpty || durationSeconds <= 0) return;
+    if (!isMobileNative || packages.isEmpty || durationSeconds <= 0) return;
     try {
       await _channel.invokeMethod<void>('startBlocking', {
         'packages': packages,
@@ -145,7 +173,7 @@ class AppBlockerService {
 
   Future<void> stopBlocking() async {
     _isSessionActive = false;
-    if (!isAndroidNative) return;
+    if (!isMobileNative) return;
     try {
       await _channel.invokeMethod<void>('stopBlocking');
     } on MissingPluginException {
@@ -161,7 +189,7 @@ class AppBlockerService {
     required int endMinutes,
     required List<String> packages,
   }) async {
-    if (!isAndroidNative) return;
+    if (!isMobileNative) return;
     try {
       await _channel.invokeMethod<void>('setScheduleRule', {
         'enabled': enabled,
@@ -177,7 +205,7 @@ class AppBlockerService {
   }
 
   Future<int> getBlockedAttemptsCount() async {
-    if (!isAndroidNative) return 0;
+    if (!isMobileNative) return 0;
     try {
       final count = await _channel.invokeMethod<int>('getBlockedAttemptsCount');
       return count ?? 0;
@@ -189,7 +217,7 @@ class AppBlockerService {
   }
 
   Future<void> playCompletionChime() async {
-    if (!isAndroidNative) return;
+    if (!isMobileNative) return;
     try {
       await _channel.invokeMethod<void>('playCompletionChime');
     } on MissingPluginException {
@@ -204,7 +232,7 @@ class AppBlockerService {
     double volume = 0.7,
     String? customUri,
   }) async {
-    if (!isAndroidNative) return;
+    if (!isMobileNative) return;
     try {
       await _channel.invokeMethod<void>('startAmbientSound', {
         'mode': mode,
@@ -219,7 +247,7 @@ class AppBlockerService {
   }
 
   Future<void> setAmbientVolume(double volume) async {
-    if (!isAndroidNative) return;
+    if (!isMobileNative) return;
     try {
       await _channel.invokeMethod<void>('setAmbientVolume', {'volume': volume});
     } on MissingPluginException {
@@ -230,7 +258,7 @@ class AppBlockerService {
   }
 
   Future<void> stopAmbientSound() async {
-    if (!isAndroidNative) return;
+    if (!isMobileNative) return;
     try {
       await _channel.invokeMethod<void>('stopAmbientSound');
     } on MissingPluginException {
@@ -244,7 +272,7 @@ class AppBlockerService {
     required String title,
     required String body,
   }) async {
-    if (!isAndroidNative) return;
+    if (!isMobileNative) return;
     try {
       await _channel.invokeMethod<void>('showReminderNotification', {
         'title': title,
@@ -258,7 +286,7 @@ class AppBlockerService {
   }
 
   Future<void> openExternalUrl(String url) async {
-    if (!isAndroidNative) return;
+    if (!isMobileNative) return;
     try {
       await _channel.invokeMethod<void>('openExternalUrl', {'url': url});
     } on MissingPluginException {
@@ -269,7 +297,7 @@ class AppBlockerService {
   }
 
   Future<PickedCompressedImage?> pickAndCompressImage() async {
-    if (!isAndroidNative) return null;
+    if (!isMobileNative) return null;
     try {
       final result =
           await _channel.invokeMapMethod<String, dynamic>('pickAndCompressImage');
@@ -290,7 +318,7 @@ class AppBlockerService {
   }
 
   Future<PickedAudioTrack?> pickAudioTrack() async {
-    if (!isAndroidNative) return null;
+    if (!isMobileNative) return null;
     try {
       final result =
           await _channel.invokeMapMethod<String, dynamic>('pickAudioTrack');

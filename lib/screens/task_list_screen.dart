@@ -2884,7 +2884,50 @@ class _BlockerSettingsSheetState extends State<_BlockerSettingsSheet>
                               ),
                             ],
                           )
-                        : Row(
+                        : status.isNativeIOS
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'iOS tizim ruxsatlari',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  _PermissionRow(
+                                    title:
+                                        'Fokus va vazifa bildirishnomalari',
+                                    granted: status.notificationsGranted,
+                                    onRequest: () async {
+                                      await widget.blockerService
+                                          .requestNotificationPermission();
+                                      if (!mounted) return;
+                                      await _loadPermissions();
+                                    },
+                                  ),
+                                  const SizedBox(height: 8),
+                                  OutlinedButton.icon(
+                                    onPressed: () => widget.blockerService
+                                        .openAppSettings(),
+                                    icon: const Icon(
+                                      Icons.settings_outlined,
+                                      size: 16,
+                                    ),
+                                    label: const Text('iOS sozlamalari'),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'iOS\'da fokus taymeri, fon tovushlari, eslatmalar va jadval ishlaydi. Boshqa ilovalarni tizim darajasida bloklash uchun Apple Screen Time (Family Controls) ruxsati talab qilinadi.',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                      fontSize: 11.5,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Icon(

@@ -13,7 +13,7 @@ class IoStorageBackend implements StorageBackend {
     if (_file != null) return _file!;
 
     Directory? baseDir;
-    if (Platform.isAndroid) {
+    if (Platform.isAndroid || Platform.isIOS) {
       try {
         final path = await _channel.invokeMethod<String>('getStorageDir');
         if (path != null && path.isNotEmpty) {

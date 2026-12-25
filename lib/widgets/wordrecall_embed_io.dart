@@ -17,6 +17,15 @@ Widget buildWordRecallEmbed({
     );
   }
 
+  if (!kIsWeb && Platform.isIOS) {
+    return UiKitView(
+      key: ValueKey('ios_wordrecall_${url.hashCode}_$reloadVersion'),
+      viewType: 'uz.sokinfokus/wordrecall_webview',
+      creationParams: <String, dynamic>{'url': url},
+      creationParamsCodec: const StandardMessageCodec(),
+    );
+  }
+
   return Center(
     child: SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -37,7 +46,7 @@ Widget buildWordRecallEmbed({
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'So\'zlarni rasmlar bilan yodlash, test va onlayn imtihon platformasi Android va brauzerda ilova ichida ochiladi.\n($url)',
+                  'So\'zlarni rasmlar bilan yodlash, test va onlayn imtihon platformasi Android, iOS va brauzerda ilova ichida ochiladi.\n($url)',
                   textAlign: TextAlign.center,
                 ),
               ],
